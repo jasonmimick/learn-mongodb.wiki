@@ -59,18 +59,18 @@ clientSettings.SslSettings.ServerCertificateValidationCallback =
      }
     try {
         var c2 = new X509Certificate2(certificate);
-	var isValid = c2.Verify();
-	Console.WriteLine("isValid = " + isValid);
-	return isValid;
+        var isValid = c2.Verify();
+        Console.WriteLine("isValid = " + isValid);
+        return isValid;
     } catch (Exception ve) {
-	Console.WriteLine(ve);
-	Console.WriteLine("Log this error so can be fixed!");
-	return false;
+        Console.WriteLine(ve);
+        Console.WriteLine("Log this error so can be fixed!");
+        return false;
     }
 };
 ```
 
-The complete sample [HelloSSL.cs](https://github.com/jasonmimick/learn-mongodb/blob/master/HelloMongoCSharp/HelloMongoCSharp/HelloSSL.cs) has couple of informational methods to dump out what's in the various Windows certificate stores as well as additional information about the server certificate which gets presented to our application. Finally, this complete sample code fetches a list of databases from MongoDB to prove that we are really connected.
+The complete sample [HelloSSL.cs](https://github.com/jasonmimick/learn-mongodb/blob/master/HelloMongoCSharp/HelloMongoCSharp/HelloSSL.cs) has couple of informational methods to dump out what's in the various Windows certificate stores as well as additional information about the server certificate which gets presented to our application. Finally, this sample code fetches a list of databases from MongoDB to prove that we are really connected.
 
 Now, once we install our CA cert our program runs like this:
 
@@ -135,7 +135,7 @@ Which looks good. But how can we be sure this is really working. Let's switch th
 $ps -ef | grep mongod
   502 81686     1   0  9:46AM ??         0:08.72 ./mongodb-osx-x86_64-3.2.9/bin/mongod -f mongod.conf
 $kill 81686
-$more mongod.con
+$more mongod.conf
 ...
    ssl:
       mode: requireSSL
@@ -148,7 +148,7 @@ forked process: 82089
 child process started successfully, parent exiting
 ```
 
-And not when we run the application:
+And now when we run the application:
 
 ```
 ...
