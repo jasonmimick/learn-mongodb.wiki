@@ -70,7 +70,7 @@ clientSettings.SslSettings.ServerCertificateValidationCallback =
 };
 ```
 
-The complete sample [HelloSSL.cs](HelloSSL.cs) has couple of informational methods to dump out what's in the various Windows certificate stores as well as additional information about the server certificate which gets presented to our application. Finally, this complete sample code fetches a list of databases from MongoDB to prove that we are really connected.
+The complete sample [HelloSSL.cs](https://github.com/jasonmimick/learn-mongodb/blob/master/HelloMongoCSharp/HelloMongoCSharp/HelloSSL.cs) has couple of informational methods to dump out what's in the various Windows certificate stores as well as additional information about the server certificate which gets presented to our application. Finally, this complete sample code fetches a list of databases from MongoDB to prove that we are really connected.
 
 Now, once we install our CA cert our program runs like this:
 
