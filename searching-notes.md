@@ -1,6 +1,9 @@
-A customer has collections containing a variety of data elements and wants to provide a fast "Google-like" search capability. We want to support case-insensitive and also partial matching. Additionally, we will require at least 3 characters for a search. There are multiple strategies for implementing this kind of scenario. In this note, we compare and contrast to options; using $text indexes and precomputing a optimized set of search terms. 
+A customer has collections containing a variety of data elements and wants to provide a fast "Google-like" search capability. We want to support case-insensitive and also partial matching. Additionally, we will require at least 3 characters for a search. There are multiple strategies for implementing this kind of scenario. In this note, we compare and contrast to options:
 
-td;dr; As of 3.2.x the precomputed option is much faster.
+* using $text indexes
+* precomputing a optimized set of search terms. 
+
+**td;dr;** As of 3.2.x the precomputed option is much faster.
 
 References:
 http://jam.sg/blog/efficient-partial-keyword-searches/
@@ -20,7 +23,7 @@ We will start with a collection like this:
 
 Here, the `keys` key contains the items we want to search over. In our example, we have the search terms in an array, but this example can be easily modified for cases where the search terms occur across multiple keys in a document.
 
-Approach #1 - Using `$text`
+## Approach #1 - Using `$text`
 
 Let's create a text index on the `keys` field:
 
@@ -101,16 +104,16 @@ But,
        				},
 ```
 
-This is not so great, since this was a regular expression query, MongoDB, while using the text index, still had to examine all 16,000,000 index entries (our sample has 2 values in `keys` for each document). The entire index needs to be scanned since our regular expression is not anchored with a "starts with". We also want to support partial matches in our search, direct `text` indexes in MongoDB do not support partial words, they only support stemming (running = run).
+This is not so great, since this was a regular expression query, MongoDB, while using the text index, still had to examine all 1,600,000 index entries (our sample has 2 values in `keys` for each document). The entire index needs to be scanned since our regular expression is not anchored with a "starts with". We also want to support partial matches in our search, direct `text` indexes in MongoDB do not support partial words, they only support stemming (running = run).
 Lastly, note the runtime here of ~4.7 seconds, not acceptable from a usability perspective.
 
-Option 2) Pre-compute search terms.
+## Approach #2 Pre-compute search terms.
 
 To optimize this we need to 
-- Figure out all possible suffixes for each term. For example, suppose we have terms, "apple" and "monitor". Searches like "apple", "app", and "ple" should all find the document with "apple". Similarly, searching "onit" or "itor" or "tor" should return "monitor".
+- Figure out all possible suffixes for each term. For example, suppose we have terms, "apple" and "monitor". Searches like "apple", "app", and "LlE" should all find the document with "apple". Similarly, searching "onIT" or "Itor" or "tor" should return "monitor".
 - Convert each suffix to upper case so we can support case-insensitive searches
 - Store these suffixes in another key in each document, we'll call this `suffixes`
-- Create an index on `suffixes'
+- Create an index on `suffixes`
 
 Sample Javascript code to do this is available: https://github.com/jamestyj/mongo-scratch/blob/master/blog/suffix-generator.js.
 
@@ -187,7 +190,7 @@ The trade-off here is storage size:
        		"keys_text" : 34
        	}
 ...
-
+```
 But, storage is cheap. To implement this we need only compute the suffixes on each write to the `items` collection.
 
 This concludes this note.
