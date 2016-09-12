@@ -63,8 +63,8 @@ Let's create a text index on the `keys` field:
 Let's run a search:
 
 ```
-> db.items.find({"keys": /.*fbg.*/ }).count()
-42
+> db.items.find({"keys": /.*fbg.*/i }).count()
+348
 ```
 But,
 ```
@@ -96,7 +96,7 @@ But,
 ...
        					"keys" : [
        						"[\"\", {})",
-       						"[/.*fbg.*/, /.*fbg.*/]"
+       						"[/.*fbg.*/i, /.*fbg.*/i]"
        					]
        				},
 ```
@@ -107,3 +107,87 @@ Lastly, note the runtime here of ~4.7 seconds, not acceptable from a usability p
 Option 2) Pre-compute search terms.
 
 To optimize this we need to 
+- Figure out all possible suffixes for each term. For example, suppose we have terms, "apple" and "monitor". Searches like "apple", "app", and "ple" should all find the document with "apple". Similarly, searching "onit" or "itor" or "tor" should return "monitor".
+- Convert each suffix to upper case so we can support case-insensitive searches
+- Store these suffixes in another key in each document, we'll call this `suffixes`
+- Create an index on `suffixes'
+
+Sample Javascript code to do this is available: https://github.com/jamestyj/mongo-scratch/blob/master/blog/suffix-generator.js.
+
+Once we do this, our documents look like:
+
+```
+> db.items.findOne()
+{
+       	"_id" : ObjectId("57d6b86e49eca9bd7d2620e5"),
+       	"keys" : [
+       		"Zd57aDDl",
+       		"t6FBgHZl"
+       	],
+       	"suffixes" : [
+       		"T6FBGHZL",
+       		"6FBGHZL",
+       		"FBGHZL",
+       		"BGHZL",
+       		"GHZL",
+       		"HZL",
+       		"ZD57ADDL",
+       		"D57ADDL",
+       		"57ADDL",
+       		"7ADDL",
+       		"ADDL",
+       		"DDL"
+       	]
+}
+```
+
+Let's try the same search again:
+
+```
+> db.items.find({"suffixes":/^FBG/}).count()
+348
+> db.items.find({"suffixes":/^FBG/}).explain(1)
+{
+...
+      	"executionStats" : {
+       		"executionSuccess" : true,
+       		"nReturned" : 348,
+       		"executionTimeMillis" : 1,
+       		"totalKeysExamined" : 349,
+       		"totalDocsExamined" : 348,
+...
+       				"keyPattern" : {
+       					"suffixes" : 1
+       				},
+       				"indexName" : "suffixes_1",
+       				"isMultiKey" : true,
+...
+       				"direction" : "forward",
+       				"indexBounds" : {
+       					"suffixes" : [
+       						"[\"FBG\", \"FBH\")",
+       						"[/^FBG/, /^FBG/]"
+       					]
+       				},
+...
+      	"ok" : 1
+}
+```
+
+This now runs in 1 ms, or in 1/4471^th of the time - quite a bit faster.
+
+The trade-off here is storage size:
+```
+> db.items.stats(1024*1024)
+...
+       	"indexSizes" : {
+       		"_id_" : 6,
+       		"keys_1" : 21,
+       		"suffixes_1" : 90,
+       		"keys_text" : 34
+       	}
+...
+
+But, storage is cheap. To implement this we need only compute the suffixes on each write to the `items` collection.
+
+This concludes this note.
