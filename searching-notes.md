@@ -1,0 +1,101 @@
+A customer has collections containing a variety of data elements and wants to provide a fast "Google-like" search capability. There are multiple strategies for implementing this kind of scenario. In this note, we compare and contrast to options; using $text indexes and precomputing a optimized set of search terms. 
+
+td;dr; As of 3.2.x the precomputed option is much faster.
+
+References:
+http://jam.sg/blog/efficient-partial-keyword-searches/
+
+We will start with a collection like this:
+
+```
+>db.items.findOne()
+{
+       	"_id" : ObjectId("57d6b86e49eca9bd7d2620e5"),
+       	"keys" : [
+       		"Zd57aDDl",
+       		"t6FBgHZl"
+       	]
+}
+```
+
+Here, the `keys` key contains the items we want to search over. In our example, we have the search terms in an array, but this example can be easily modified for cases where the search terms occur across multiple keys in a document.
+
+Approach #1 - Using `#text`
+
+Let's create a text index on the `keys` field:
+
+> db.items.createIndex({"keys":"text"})
+{
+       	"createdCollectionAutomatically" : false,
+       	"numIndexesBefore" : 3,
+       	"numIndexesAfter" : 4,
+       	"ok" : 1
+}
+> db.items.getIndexes()
+[
+       	{
+       		"v" : 1,
+       		"key" : {
+       			"_id" : 1
+       		},
+       		"name" : "_id_",
+       		"ns" : "test.items"
+       	},
+       	{
+       		"v" : 1,
+       		"key" : {
+       			"_fts" : "text",
+       			"_ftsx" : 1
+       		},
+       		"name" : "keys_text",
+       		"ns" : "test.items",
+       		"weights" : {
+       			"keys" : 1
+       		},
+       		"default_language" : "english",
+       		"language_override" : "language",
+       		"textIndexVersion" : 3
+       	}
+]
+```
+
+Let's run a search:
+
+```
+> db.items.find({"keys": /.*fbg.*/ }).count()
+42
+```
+But,
+```
+> db.items.find({"keys": /.*fbg.*/ }).explain("executionStats")
+...
+    	"executionStats" : {
+       		"executionSuccess" : true,
+       		"nReturned" : 42,
+       		"executionTimeMillis" : 4471,
+       		"totalKeysExamined" : 1600000,
+       		"totalDocsExamined" : 800000,
+...
+       			"inputStage" : {
+       				"stage" : "IXSCAN",
+       				"nReturned" : 800000,
+       				"executionTimeMillisEstimate" : 1540,
+       				"works" : 1600001,
+       				"advanced" : 800000,
+       				"needTime" : 800000,
+       				"needYield" : 0,
+       				"saveState" : 12500,
+       				"restoreState" : 12500,
+       				"isEOF" : 1,
+       				"invalidates" : 0,
+       				"keyPattern" : {
+       					"keys" : 1
+       				},
+       				"indexName" : "keys_1",
+...
+       					"keys" : [
+       						"[\"\", {})",
+       						"[/.*fbg.*/, /.*fbg.*/]"
+       					]
+       				},
+```
