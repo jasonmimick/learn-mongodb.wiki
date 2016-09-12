@@ -1,4 +1,4 @@
-A customer has collections containing a variety of data elements and wants to provide a fast "Google-like" search capability. There are multiple strategies for implementing this kind of scenario. In this note, we compare and contrast to options; using $text indexes and precomputing a optimized set of search terms. 
+A customer has collections containing a variety of data elements and wants to provide a fast "Google-like" search capability. We want to support case-insensitive and also partial matching. Additionally, we will require at least 3 characters for a search. There are multiple strategies for implementing this kind of scenario. In this note, we compare and contrast to options; using $text indexes and precomputing a optimized set of search terms. 
 
 td;dr; As of 3.2.x the precomputed option is much faster.
 
@@ -20,10 +20,11 @@ We will start with a collection like this:
 
 Here, the `keys` key contains the items we want to search over. In our example, we have the search terms in an array, but this example can be easily modified for cases where the search terms occur across multiple keys in a document.
 
-Approach #1 - Using `#text`
+Approach #1 - Using `$text`
 
 Let's create a text index on the `keys` field:
 
+```
 > db.items.createIndex({"keys":"text"})
 {
        	"createdCollectionAutomatically" : false,
@@ -99,3 +100,10 @@ But,
        					]
        				},
 ```
+
+This is not so great, since this was a regular expression query, MongoDB, while using the text index, still had to examine all 16,000,000 index entries (our sample has 2 values in `keys` for each document). The entire index needs to be scanned since our regular expression is not anchored with a "starts with". We also want to support partial matches in our search, direct `text` indexes in MongoDB do not support partial words, they only support stemming (running = run).
+Lastly, note the runtime here of ~4.7 seconds, not acceptable from a usability perspective.
+
+Option 2) Pre-compute search terms.
+
+To optimize this we need to 
